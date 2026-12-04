@@ -7,7 +7,7 @@ import "./app.css";
 
 const SOCKET_URL =
   import.meta.env.VITE_SOCKET_URL ||
-  "https://wharsachat-production-ae1fccda.up.railway.app";
+  "https://chatapp-production-305678e1.up.railway.app";
 
 // One socket for the whole app, created once at module load.
 // Default transport (polling first, then upgrade to WebSocket) is what Railway accepted.
