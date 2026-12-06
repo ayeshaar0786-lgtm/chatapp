@@ -99,8 +99,9 @@
   box-shadow: 0 16px 48px rgb(15 23 42 / 14%);
 }
 
-/* Header and leave controls, if present */
+/* Header (ChatRoom uses .chatroom-header) */
 
+.chatroom-container .chatroom-header,
 .chatroom-container > header,
 .chatroom-container .chat-header {
   display: flex;
@@ -117,22 +118,28 @@
 .chatroom-container h2,
 .chatroom-container h3 {
   margin: 0;
+  color: inherit;
 }
+
+/* Leave button: white with green text, visible on the green header */
 
 .chatroom-container .leave-btn,
 .chatroom-container button.leave,
 .chatroom-container .chat-header button {
-  padding: 9px 14px;
-  border: 1px solid rgb(255 255 255 / 45%);
+  min-height: auto;
+  padding: 9px 16px;
+  border: 1px solid #fff;
   border-radius: 8px;
-  background: transparent;
-  color: #fff;
+  background: #fff;
+  color: var(--chat-green-dark);
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .chatroom-container .leave-btn:hover,
 .chatroom-container button.leave:hover,
 .chatroom-container .chat-header button:hover {
-  background: rgb(255 255 255 / 14%);
+  background: #e5eeeb;
 }
 
 /* Message area: supports common class names */
