@@ -1,26 +1,21 @@
 import { useState } from "react";
 
-export default function JoinGroup({ onJoin, connected, connectionError }) {
-  const [username, setUsername] = useState(
-    () => sessionStorage.getItem("username") || ""
-  );
+export default function JoinGroup({ connected, connectionError, onJoin }) {
+  const [username, setUsername] = useState("");
   const [room, setRoom] = useState("");
 
   function handleSubmit(event) {
     event.preventDefault();
-
     const cleanUsername = username.trim();
     const cleanRoom = room.trim();
-
-    if (!connected || !cleanUsername || !cleanRoom) return;
-
-    onJoin({ username: cleanUsername, room: cleanRoom });
+    if (!cleanUsername || !cleanRoom || !connected) return;
+    onJoin(cleanUsername, cleanRoom);
   }
 
   return (
     <main className="join-group-container">
       <form className="join-group-form" onSubmit={handleSubmit}>
-        <h1>Join a Chat Group</h1>
+        <h2>Join a group chat</h2>
 
         <label htmlFor="username">Username</label>
         <input

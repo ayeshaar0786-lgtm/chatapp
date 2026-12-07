@@ -1,121 +1,85 @@
-import { useEffect, useState } from "react";
-import { Routes, Route, Navigate, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
-import JoinGroup from "./components/joinGroup";
-import ChatRoom from "./components/ChatRoom";
-import "./app.css";
+import JoinGroup from "./components/joinGroup.jsx";
+import ChatRoom from "./components/ChatRoom.jsx";
 
-const SOCKET_URL =
-  import.meta.env.VITE_SOCKET_URL ||
-  "https://chatapp-production-305678e1.up.railway.app";
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "http://localhost:3001";
 
-// One socket for the whole app, created once at module load.
-// Default transport (polling first, then upgrade to WebSocket) is what Railway accepted.
-// Retries are limited so the browser does not flood the server.
+// One socket for the whole app. autoConnect is off, so the effect below controls when it connects.
 const socket = io(SOCKET_URL, {
-  autoConnect: true,
-  reconnection: true,
-  reconnectionAttempts: 5,
-  reconnectionDelay: 3000,
-  reconnectionDelayMax: 15000,
+  autoConnect: false,
+  transports: ["websocket", "polling"],
 });
-
-function JoinPage({ connected, connectionError }) {
-  const navigate = useNavigate();
-
-  function handleJoin({ username, room }) {
-    sessionStorage.setItem("username", username);
-    navigate(`/chat/${encodeURIComponent(room)}`);
-  }
-
-  return (
-    <JoinGroup
-      onJoin={handleJoin}
-      connected={connected}
-      connectionError={connectionError}
-    />
-  );
-}
-
-function ChatPage({ connected }) {
-  const { room = "" } = useParams();
-  const navigate = useNavigate();
-  const username = sessionStorage.getItem("username");
-
-  // Join the room whenever connected. Runs again after every reconnect.
-  useEffect(() => {
-    if (!connected || !username || !room) return;
-    socket.emit("join_room", { username, room });
-  }, [connected, username, room]);
-
-  if (!username) {
-    return <Navigate to="/" replace />;
-  }
-
-  function handleLeave() {
-    socket.emit("leave_room");
-    sessionStorage.removeItem("username");
-    navigate("/");
-  }
-
-  return (
-    <ChatRoom
-      username={username}
-      room={room}
-      socket={socket}
-      onLeave={handleLeave}
-    />
-  );
-}
 
 export default function App() {
   const [connected, setConnected] = useState(socket.connected);
   const [connectionError, setConnectionError] = useState("");
+  const [session, setSession] = useState(null); // { username, room } after joining
+  const sessionRef = useRef(null);
 
   useEffect(() => {
-    const onConnect = () => {
+    function onConnect() {
       setConnected(true);
       setConnectionError("");
-      console.log("Connected to chat server");
-    };
+      // After a reconnect, rejoin the room automatically
+      if (sessionRef.current) socket.emit("join_room", sessionRef.current);
+    }
 
-    const onDisconnect = () => {
+    function onDisconnect(reason) {
       setConnected(false);
-      console.log("Disconnected from chat server");
-    };
+      // "io client disconnect" means we disconnected on purpose (unmount), so no message
+      if (reason !== "io client disconnect") {
+        setConnectionError("Connection lost. Reconnecting...");
+      }
+    }
 
-    const onConnectError = (error) => {
+    function onConnectError() {
       setConnected(false);
-      setConnectionError(
-        "Cannot connect to the chat server. Check that it is running."
-      );
-      console.error("Socket connection error:", error.message);
-    };
+      setConnectionError("Could not reach the chat server. Retrying...");
+    }
 
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("connect_error", onConnectError);
-
-    // Sync state if the socket connected before this effect ran
-    if (socket.connected) setConnected(true);
+    socket.connect();
 
     return () => {
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
       socket.off("connect_error", onConnectError);
+      socket.disconnect();
     };
   }, []);
 
-  return (
-    <Routes>
-      <Route
-        path="/"
-        element={
-          <JoinPage connected={connected} connectionError={connectionError} />
-        }
+  function handleJoin(username, room) {
+    const next = { username, room };
+    sessionRef.current = next;
+    setSession(next);
+    if (socket.connected) socket.emit("join_room", next);
+  }
+
+  function handleLeave() {
+    socket.emit("leave_room");
+    sessionRef.current = null;
+    setSession(null);
+  }
+
+  if (!session) {
+    return (
+      <JoinGroup
+        connected={connected}
+        connectionError={connectionError}
+        onJoin={handleJoin}
       />
-      <Route path="/chat/:room" element={<ChatPage connected={connected} />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    );
+  }
+
+  return (
+    <ChatRoom
+      username={session.username}
+      room={session.room}
+      socket={socket}
+      onLeave={handleLeave}
+    />
   );
 }
